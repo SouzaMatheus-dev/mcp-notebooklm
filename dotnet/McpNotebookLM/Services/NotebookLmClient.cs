@@ -32,12 +32,44 @@ public sealed class NotebookLmClient : IDisposable
 
     public async Task<string> StatusAsync(CancellationToken cancellationToken)
     {
-        var cookies = SessionStore.Load(_config);
+        IReadOnlyList<SessionCookie> cookies;
+        try
+        {
+            cookies = SessionStore.Load(_config);
+        }
+        catch (Exception ex)
+        {
+            return "estado=ilegivel. Não foi possível ler a sessão local. Rode `mcp-notebooklm login` de novo. Detalhe: " + ex.Message;
+        }
+
+        if (cookies.Count == 0)
+        {
+            return "estado=ausente. Nenhuma sessão local encontrada. Rode `mcp-notebooklm login` com a conta corporativa.";
+        }
+
         var required = SessionStore.HasRequiredCookies(cookies);
-        await EnsureSessionAsync(cancellationToken, force: true).ConfigureAwait(false);
+        if (!required)
+        {
+            return "estado=expirada. Cookies de sessão incompletos (SID ou __Secure-1PSIDTS ausente). Rode `mcp-notebooklm login` de novo.";
+        }
+
+        try
+        {
+            await EnsureSessionAsync(cancellationToken, force: true).ConfigureAwait(false);
+        }
+        catch (NotebookLmException ex) when (ex.Message.Contains("token", StringComparison.OrdinalIgnoreCase))
+        {
+            return "estado=token_ilegivel. " + ex.Message;
+        }
+        catch (NotebookLmException ex)
+        {
+            return "estado=login_necessario. " + ex.Message;
+        }
+
         return
-            $"Autenticado em {_config.BaseUrl}. Cookies carregados: {cookies.Count}. " +
-            $"Cookies de sessão do NotebookLM: {(required ? "presentes" : "incompletos (SID ou __Secure-1PSIDTS ausente)")}. " +
+            "estado=autenticado. " +
+            $"Sessão válida em {_config.BaseUrl}. Cookies carregados: {cookies.Count}. " +
+            "Cookies de sessão do NotebookLM: presentes. " +
             "Token CSRF obtido. Valores de cookie não são exibidos.";
     }
 
