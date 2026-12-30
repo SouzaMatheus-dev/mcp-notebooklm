@@ -131,10 +131,11 @@ responde `Unknown tool`.
 
 | Tool | Efeito |
 | --- | --- |
-| `status_autenticacao` | Diz se a sessão abre o NotebookLM, sem mostrar segredo |
+| `status_autenticacao` | Estado da sessão: ausente, expirada, token ilegível, login necessário ou autenticado. Sem mostrar segredo |
 | `listar_notebooks` | Lista id, título e link |
 | `criar_notebook` | Cria um notebook e devolve o id que não existia antes da chamada |
-| `listar_fontes` | Lista as fontes de um notebook |
+| `abrir_notebook` | Acha o notebook por id ou título e lista as fontes numa chamada |
+| `listar_fontes` | Lista as fontes de um notebook. `notebookId` inválido pede `listar_notebooks` antes |
 | `adicionar_documento_texto` | Cola Markdown ou texto |
 | `adicionar_documento_arquivo` | Envia um arquivo local |
 | `adicionar_documento_url` | Adiciona página ou YouTube |

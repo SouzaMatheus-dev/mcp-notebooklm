@@ -46,6 +46,39 @@ public sealed class NotebookLmTools(NotebookLmClient client)
         return $"{notebook.Id} | {notebook.Title} | {Link(notebook.Id)}";
     });
 
+    [McpServerTool(Name = "abrir_notebook"), Description("Uma chamada: localiza o notebook pelo id ou título e lista as fontes. Use antes de listar_notebooks e listar_fontes em separado.")]
+    public Task<CallToolResult> AbrirNotebook(string notebook) => Safe(async cancellationToken =>
+    {
+        var notebooks = await client.ListNotebooksAsync(cancellationToken).ConfigureAwait(false);
+        var match = notebooks.FirstOrDefault(item =>
+            item.Id.Equals(notebook.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            item.Title.Equals(notebook.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+        {
+            var candidatos = notebooks
+                .Where(item => item.Title.Contains(notebook.Trim(), StringComparison.OrdinalIgnoreCase))
+                .Take(8)
+                .Select(item => $"{item.Id} | {item.Title}")
+                .ToList();
+            return candidatos.Count == 0
+                ? "Notebook não encontrado. Rode listar_notebooks."
+                : "Mais de um candidato ou título parcial. Escolha um id:\n" + string.Join(Environment.NewLine, candidatos);
+        }
+
+        var sources = await client.ListSourcesAsync(match.Id, cancellationToken).ConfigureAwait(false);
+        var builder = new StringBuilder();
+        builder.Append("tool=abrir_notebook").AppendLine();
+        builder.Append("verdict=FOUND").AppendLine();
+        builder.Append(match.Id).Append(" | ").Append(match.Title).Append(" | fontes=").Append(sources.Count).Append(" | ").Append(Link(match.Id)).AppendLine();
+        builder.Append("next=adicionar_documento_* só se faltar fonte").AppendLine();
+        foreach (var source in sources.Take(50))
+        {
+            builder.Append(source.Id).Append(" | ").Append(source.Title).AppendLine();
+        }
+
+        return builder.ToString().TrimEnd();
+    });
+
     [McpServerTool(Name = "listar_fontes"), Description("Lista as fontes já indexadas em um notebook.")]
     public Task<CallToolResult> ListarFontes(string notebookId) => Safe(async cancellationToken =>
     {
@@ -421,7 +454,7 @@ public sealed class NotebookLmTools(NotebookLmClient client)
         var trimmed = notebookId.Trim();
         if (trimmed.Length is < 8 or > 80 || trimmed.Contains(' ', StringComparison.Ordinal))
         {
-            throw new NotebookLmException("notebookId inválido.");
+            throw new NotebookLmException("notebookId inválido. Rode listar_notebooks e use o id devolvido.");
         }
 
         return trimmed;
